@@ -1,4 +1,4 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -193,7 +193,22 @@
         <header class="sticky top-0 z-40 bg-white/92 backdrop-blur-md border-b border-blue-100">
             <div class="max-w-md mx-auto px-4 h-16 flex items-center justify-between">
                 <a href="#home" class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-royal-600 to-navy-950 text-white font-black text-sm flex items-center justify-center shadow-md shadow-blue-600/25 shrink-0 border-2 border-blue-100">NJ</div>
+                    <div class="w-11 h-11 shrink-0 flex items-center justify-center">
+                        <svg viewBox="0 0 120 120" class="w-full h-full" xmlns="http://www.w3.org/2000/svg" aria-label="Northstar Bank logo">
+                            <defs><clipPath id="nsb-diamond-clip-pub"><polygon points="60,8 112,60 60,112 8,60" /></clipPath></defs>
+                            <g clip-path="url(#nsb-diamond-clip-pub)">
+                                <polygon points="0,0 120,0 0,120" fill="#64748b" />
+                                <polygon points="120,0 120,120 0,120" fill="#dc2626" />
+                                <g transform="translate(43 43) rotate(-45)">
+                                    <text x="0" y="0" text-anchor="middle" dominant-baseline="middle" fill="#ffffff" font-family="Inter, system-ui, sans-serif" font-weight="900" font-size="13.5" letter-spacing="0.4">Northstar</text>
+                                </g>
+                                <text x="75" y="83" text-anchor="middle" dominant-baseline="middle" fill="#ffffff" font-family="Inter, system-ui, sans-serif" font-weight="900" font-size="14" letter-spacing="0.5">Bank</text>
+                                <path d="M 14 86 Q 58 64 103 28 Q 67 69 24 95 Z" fill="#ffffff" />
+                                <polygon points="103,28 97,30 100,24 103,18 106,24 112,26 106,29 108,35" fill="#ffffff" />
+                            </g>
+                            <polygon points="60,8 112,60 60,112 8,60" fill="none" stroke="#ffffff" stroke-width="5" stroke-linejoin="round" />
+                        </svg>
+                    </div>
                     <div class="min-w-0 leading-tight">
                         <p class="text-base font-extrabold text-navy-950 tracking-tight truncate">North star Bank</p>
                         <p class="text-[10px] font-semibold text-royal-600 tracking-wide truncate">Secure • Simple • Reliable</p>
@@ -478,7 +493,22 @@
         <div class="max-w-md mx-auto px-4 pt-4 space-y-4">
             <header class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-9 h-9 rounded-xl bg-navy-950 text-emerald-400 flex items-center justify-center font-extrabold text-xs shrink-0">NSB</div>
+                    <div class="w-10 h-10 shrink-0 flex items-center justify-center">
+                        <svg viewBox="0 0 120 120" class="w-full h-full" xmlns="http://www.w3.org/2000/svg" aria-label="Northstar Bank logo">
+                            <defs><clipPath id="nsb-diamond-clip-app"><polygon points="60,8 112,60 60,112 8,60" /></clipPath></defs>
+                            <g clip-path="url(#nsb-diamond-clip-app)">
+                                <polygon points="0,0 120,0 0,120" fill="#64748b" />
+                                <polygon points="120,0 120,120 0,120" fill="#dc2626" />
+                                <g transform="translate(43 43) rotate(-45)">
+                                    <text x="0" y="0" text-anchor="middle" dominant-baseline="middle" fill="#ffffff" font-family="Inter, system-ui, sans-serif" font-weight="900" font-size="13.5" letter-spacing="0.4">Northstar</text>
+                                </g>
+                                <text x="75" y="83" text-anchor="middle" dominant-baseline="middle" fill="#ffffff" font-family="Inter, system-ui, sans-serif" font-weight="900" font-size="14" letter-spacing="0.5">Bank</text>
+                                <path d="M 14 86 Q 58 64 103 28 Q 67 69 24 95 Z" fill="#ffffff" />
+                                <polygon points="103,28 97,30 100,24 103,18 106,24 112,26 106,29 108,35" fill="#ffffff" />
+                            </g>
+                            <polygon points="60,8 112,60 60,112 8,60" fill="none" stroke="#ffffff" stroke-width="5" stroke-linejoin="round" />
+                        </svg>
+                    </div>
                     <div class="min-w-0">
                         <p id="header-user-name" class="text-sm font-bold text-slate-900 truncate">Member</p>
                         <p id="header-user-id" class="text-[11px] font-mono text-slate-500">APX-000000</p>
@@ -1354,6 +1384,7 @@
             const saved = syncUserToRegistry(created);
             sg.paymentPin = pin;
             sg.createdAccount = saved;
+            storageSet(SESSION_KEY, JSON.stringify({ role: 'user', id: saved.id }));
             closePinBottomSheet();
             sg.step = 8;
             renderSignupStep();
@@ -1785,18 +1816,23 @@
             }
         }
 
-        function enterDashboardSession(account, notice) {
+        function enterDashboardSession(account, notice, options) {
+            const opts = options || {};
             state.cardDetailsRevealed = false;
             state.user = sanitizeUser(JSON.parse(JSON.stringify(account)));
             if (!state.user.settings) state.user.settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
             storageSet(SESSION_KEY, JSON.stringify({ role: 'user', id: state.user.id }));
             syncUserUI(); updateBalancesUI(); renderTransactions();
-            window.closeAuthModal();
+            if (!opts.preserveOverlays) {
+                window.closeAuthModal();
+            }
             document.getElementById('public-homepage').classList.add('hidden');
             document.getElementById('admin-app').classList.add('hidden');
             document.getElementById('banking-app').classList.remove('hidden');
-            switchTab('home');
-            window.scrollTo(0, 0);
+            if (!opts.preserveOverlays) {
+                switchTab('home');
+                window.scrollTo(0, 0);
+            }
             setTimeout(positionTawkMiddle, 120);
             if (notice) showToast(notice);
         }
@@ -1914,9 +1950,12 @@
             });
         }
 
-        function enterAdminSession(notice) {
+        function enterAdminSession(notice, options) {
+            const opts = options || {};
             storageSet(SESSION_KEY, JSON.stringify({ role: 'admin' }));
-            window.closeAuthModal();
+            if (!opts.preserveOverlays) {
+                window.closeAuthModal();
+            }
             document.getElementById('public-homepage').classList.add('hidden');
             document.getElementById('banking-app').classList.add('hidden');
             document.getElementById('admin-app').classList.remove('hidden');
@@ -1928,7 +1967,9 @@
                     renderAdminDashboard();
                 });
             }
-            window.scrollTo(0, 0);
+            if (!opts.preserveOverlays) {
+                window.scrollTo(0, 0);
+            }
             if (notice) showToast(notice);
         }
 
@@ -2560,20 +2601,60 @@
         window.addEventListener('resize', positionTawkMiddle);
         loadAccountsRegistry();
 
-        try {
-            const savedSession = JSON.parse(storageGet(SESSION_KEY) || 'null');
-            if (savedSession && savedSession.role === 'admin') {
-                enterAdminSession();
-                return;
-            }
-            if (savedSession && savedSession.role === 'user' && savedSession.id) {
-                const found = state.accountsRegistry.find(a => a.id === savedSession.id);
-                if (found && found.status !== 'disabled') {
-                    enterDashboardSession(found);
+        function hasOpenOverlay() {
+            const ids = ['modal-backdrop', 'pin-sheet-backdrop', 'auth-modal'];
+            return ids.some((id) => {
+                const el = document.getElementById(id);
+                return el && !el.classList.contains('hidden');
+            });
+        }
+
+        function restoreSessionIfValid(options) {
+            const opts = options || {};
+            try {
+                const savedSession = JSON.parse(storageGet(SESSION_KEY) || 'null');
+                if (!savedSession) return;
+
+                const preserve = Boolean(opts.preserveOverlays && hasOpenOverlay());
+
+                if (savedSession.role === 'admin') {
+                    enterAdminSession(undefined, { preserveOverlays: preserve });
                     return;
                 }
+
+                if (savedSession.role === 'user' && savedSession.id) {
+                    const found = state.accountsRegistry.find(a => a.id === savedSession.id);
+                    if (found && found.status !== 'disabled') {
+                        enterDashboardSession(found, undefined, { preserveOverlays: preserve });
+                        return;
+                    }
+                    if (window.nsbDB && typeof window.nsbDB.loadUsers === 'function') {
+                        window.nsbDB.loadUsers().then((remoteUsers) => {
+                            state.accountsRegistry = Array.isArray(remoteUsers) ? remoteUsers.map(sanitizeUser) : [];
+                            persistRegistry();
+                            const remoteFound = state.accountsRegistry.find(a => a.id === savedSession.id);
+                            if (remoteFound && remoteFound.status !== 'disabled') {
+                                enterDashboardSession(remoteFound, undefined, { preserveOverlays: hasOpenOverlay() });
+                            }
+                        }).catch(console.error);
+                    }
+                }
+            } catch (_) {}
+        }
+
+        restoreSessionIfValid();
+
+        window.addEventListener('pageshow', () => {
+            loadAccountsRegistry();
+            restoreSessionIfValid({ preserveOverlays: true });
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                loadAccountsRegistry();
+                restoreSessionIfValid({ preserveOverlays: true });
             }
-        } catch (_) {}
+        });
     });
     </script>
 
@@ -2597,13 +2678,11 @@
     })();
     </script>
     <!--End of Tawk.to Script-->
- <script src="./pwa.js" defer></script>
+    <script src="./pwa.js" defer></script>
 </body>
-</html>
-</body>
- <link rel="manifest" href="./manifest.json">
+<link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#06143b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
-</html> 
+</html>
