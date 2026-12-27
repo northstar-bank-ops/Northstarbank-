@@ -510,7 +510,7 @@
                         </svg>
                     </div>
                     <div class="min-w-0">
-                        <p id="header-user-name" class="text-sm font-bold text-slate-900 truncate">Member</p>
+                        <p id="header-user-name" class="text-sm font-bold text-slate-900 truncate">North star Bank</p>
                         <p id="header-user-id" class="text-[11px] font-mono text-slate-500">APX-000000</p>
                     </div>
                 </div>
@@ -839,7 +839,10 @@
                             },
                             { onConflict: "id" }
                         );
-                    if (error) console.error("Supabase saveUser error:", error);
+                    if (error) {
+                        console.error("Supabase saveUser error:", error);
+                        throw error;
+                    }
                 },
                 async loadUsers() {
                     const { data, error } = await supabaseClient
@@ -908,6 +911,15 @@
         const memoryStorage = {};
         function storageGet(k) { try { return localStorage.getItem(k); } catch (_) { return memoryStorage[k] || null; } }
         function storageSet(k, v) { try { localStorage.setItem(k, v); } catch (_) { memoryStorage[k] = v; } }
+
+        function digitsOnly(v) { return String(v || '').replace(/\D/g, ''); }
+
+        function phoneMatches(a, b) {
+            const da = digitsOnly(a);
+            const db = digitsOnly(b);
+            if (da.length < 7 || db.length < 7) return false;
+            return da === db || da.endsWith(db) || db.endsWith(da);
+        }
 
         const DEFAULT_SETTINGS = {
             address: '',
@@ -1148,9 +1160,12 @@
             else state.accountsRegistry.unshift(clean);
             persistRegistry();
             if (window.nsbDB && typeof window.nsbDB.saveUser === 'function') {
-                window.nsbDB.saveUser(clean).catch(console.error);
+                return window.nsbDB.saveUser(clean).then(() => clean).catch((err) => {
+                    console.error(err);
+                    return clean;
+                });
             }
-            return clean;
+            return Promise.resolve(clean);
         }
 
         function saveCurrentAccountToRegistry() {
@@ -1160,7 +1175,7 @@
 
         function syncUserUI() {
             sanitizeUser(state.user);
-            document.getElementById('header-user-name').textContent = state.user.name;
+            document.getElementById('header-user-name').textContent = 'North star Bank';
             document.getElementById('header-user-id').textContent = state.user.id;
             document.getElementById('welcome-user-banner').textContent = 'Welcome, ' + state.user.name;
             document.getElementById('home-user-id').textContent = state.user.id;
@@ -1352,11 +1367,11 @@
             return steps;
         }
 
-        function finishAccountCreation(pin) {
+        async function finishAccountCreation(pin) {
             const sg = state.signup;
             const fullName = `${sg.firstName.trim()} ${sg.surname.trim()}`.trim();
             const fullPhone = sg.phone.trim() ? `${sg.dialCode} ${sg.phone.trim()}` : '';
-            const finalEmail = sg.email.trim() || '';
+            const finalEmail = (sg.email.trim() || '').toLowerCase();
             const newId = 'APX-' + String(Math.floor(100000 + Math.random() * 900000));
 
             const created = sanitizeUser({
@@ -1381,10 +1396,22 @@
             });
 
             loadAccountsRegistry();
-            const saved = syncUserToRegistry(created);
+            state.accountsRegistry = state.accountsRegistry.filter(a => a.id !== created.id);
+            state.accountsRegistry.unshift(created);
+            persistRegistry();
+
+            if (window.nsbDB && typeof window.nsbDB.saveUser === 'function') {
+                try {
+                    await window.nsbDB.saveUser(created);
+                } catch (err) {
+                    console.error('Failed to sync new account to Supabase:', err);
+                    showToast('Saved locally; check Supabase users RLS policies if cross-device login fails.');
+                }
+            }
+
             sg.paymentPin = pin;
-            sg.createdAccount = saved;
-            storageSet(SESSION_KEY, JSON.stringify({ role: 'user', id: saved.id }));
+            sg.createdAccount = created;
+            storageSet(SESSION_KEY, JSON.stringify({ role: 'user', id: created.id }));
             closePinBottomSheet();
             sg.step = 8;
             renderSignupStep();
@@ -1647,12 +1674,12 @@
                     if (digits.length < 7) sg.errors.phone = 'Enter a valid mobile number (at least 7 digits).';
                     const fullPhone = `${sg.dialCode} ${sg.phone.trim()}`;
                     loadAccountsRegistry();
-                    if (!sg.errors.phone && state.accountsRegistry.some(a => a.phone && a.phone.replace(/\D/g, '') === fullPhone.replace(/\D/g, ''))) {
+                    if (!sg.errors.phone && state.accountsRegistry.some(a => phoneMatches(a.phone, fullPhone))) {
                         sg.errors.phone = 'An account with this mobile number already exists.';
                     }
                     if (Object.keys(sg.errors).length) return renderSignupStep();
-                    sg.method = 'phone';
-                    sg.step = 6;
+                    sg.method = 'email';
+                    sg.step = 5;
                     renderSignupStep();
                 });
             } else if (sg.step === 5) {
@@ -1693,7 +1720,7 @@
                     sg.errors = {};
                     if (sg.password.length < 8) sg.errors.password = 'Password must be at least 8 characters.';
                     if (sg.method !== 'email' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sg.email.trim())) {
-                        sg.errors.password = 'Please sign up with a valid email address to receive the Supabase verification code.';
+                        sg.errors.password = 'Please enter a valid email address to receive the verification code.';
                     }
                     if (Object.keys(sg.errors).length) return renderSignupStep();
 
@@ -1757,7 +1784,7 @@
                 if (chBtn) {
                     chBtn.addEventListener('click', () => {
                         clearOtpTimer();
-                        sg.step = sg.method === 'email' ? 5 : 4;
+                        sg.step = 5;
                         renderSignupStep();
                     });
                 }
@@ -1792,8 +1819,8 @@
                     openPinBottomSheet({
                         title: 'Enter Payment PIN',
                         subtitle: 'Create your private 4-digit Payment PIN',
-                        onComplete: (pin) => {
-                            finishAccountCreation(pin);
+                        onComplete: async (pin) => {
+                            await finishAccountCreation(pin);
                         }
                     });
                 });
@@ -2564,11 +2591,65 @@
         const adminSearch = document.getElementById('admin-search-input');
         if (adminSearch) adminSearch.addEventListener('input', renderAdminDashboard);
 
-        document.getElementById('login-form').addEventListener('submit', (e) => {
+        async function fetchUserFromSupabase(identifier, pass) {
+            if (!window.supabaseClient) return null;
+            const norm = String(identifier || '').trim().toLowerCase();
+
+            const remoteUsers = (window.nsbDB && typeof window.nsbDB.loadUsers === 'function')
+                ? await window.nsbDB.loadUsers()
+                : [];
+
+            if (Array.isArray(remoteUsers) && remoteUsers.length) {
+                state.accountsRegistry = remoteUsers.map(sanitizeUser);
+                persistRegistry();
+                const found = state.accountsRegistry.find(a =>
+                    (a.id && a.id.toLowerCase() === norm) ||
+                    (a.email && a.email.toLowerCase() === norm) ||
+                    phoneMatches(a.phone, norm)
+                );
+                if (found && found.passcode === pass) {
+                    return sanitizeUser(found);
+                }
+            }
+
+            if (norm.includes('@')) {
+                const { data: authData, error: authErr } = await window.supabaseClient.auth.signInWithPassword({
+                    email: norm,
+                    password: pass
+                });
+                if (!authErr && authData && authData.user) {
+                    const fallbackId = 'APX-' + authData.user.id.replace(/\D/g, '').slice(0, 6).padEnd(6, '0');
+                    const createdProfile = sanitizeUser({
+                        id: fallbackId,
+                        name: norm.split('@')[0],
+                        role: 'user',
+                        status: 'active',
+                        email: norm,
+                        phone: '',
+                        passcode: pass,
+                        transactionPin: '',
+                        cardNetwork: 'Visa',
+                        cardNumber: generateCardNumber('Visa'),
+                        cardCvv: generateCvv(),
+                        checkingBalance: 0,
+                        savingsBalance: 0,
+                        settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+                        transactions: []
+                    });
+                    await syncUserToRegistry(createdProfile);
+                    return createdProfile;
+                }
+            }
+
+            return null;
+        }
+
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const id = (document.getElementById('login-identifier').value || '').trim().toLowerCase();
             const pass = (document.getElementById('login-passcode').value || '').trim();
             const err = document.getElementById('login-error');
+            const submitBtn = e.target.querySelector('button[type="submit"]');
 
             if (id === ADMIN_EMAIL && pass === ADMIN_PASS) {
                 err.classList.add('hidden');
@@ -2576,11 +2657,21 @@
             }
 
             loadAccountsRegistry();
-            const match = state.accountsRegistry.find(a =>
+            let match = state.accountsRegistry.find(a =>
                 (a.id && a.id.toLowerCase() === id) ||
                 (a.email && a.email.toLowerCase() === id) ||
-                (a.phone && a.phone.toLowerCase() === id)
+                phoneMatches(a.phone, id)
             );
+
+            if (!match || match.passcode !== pass) {
+                if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Checking...'; }
+                try {
+                    match = await fetchUserFromSupabase(id, pass);
+                } finally {
+                    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Log In'; }
+                }
+            }
+
             if (match && match.passcode === pass) {
                 if (match.status === 'disabled') {
                     err.textContent = 'This account has been disabled by Northstar Admin.';
@@ -2589,6 +2680,7 @@
                 }
                 err.classList.add('hidden');
                 sanitizeUser(match);
+                syncUserToRegistry(match);
                 return enterDashboardSession(match, 'Welcome, ' + match.name);
             }
 
